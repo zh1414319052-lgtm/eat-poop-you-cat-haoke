@@ -1,13 +1,11 @@
 Privacy Policy for Eat Poop You Cat
 
-This application does not collect, transmit or store personal data.
+Core gameplay runs 100% offline. This application requires no account, contains no ads or telemetry, and never uploads your drawings, sentences, or party data to external servers.
 
-Eat Poop You Cat does not collect, use, or distribute any information about its users.
+All saved games, sentences, drawings, nicknames, and party stamps are stored locally on your device. Exported backups, long images, GIFs, and story cards are written locally or handed off to the system share sheet only when you request it.
 
-Refer to the Google Play user agreement and privacy policy for more information about what information Google collects from users on behalf of app developers, including but not limited to:
+When you explicitly start or join optional Local LAN Multiplayer, the app communicates strictly over your local Wi-Fi or hotspot network between participants for that session only. Stopping or leaving the room immediately closes the local server; no public cloud relays are contacted.
 
-1) Device type and Android version.
+The Haoke edition includes signed version-update notifications: while settled on the Home screen (or when you tap "Check for Haoke updates" in About), the app performs a read-only HTTPS GET request to https://haoke.org to fetch Ed25519-signed release metadata and verifies signatures locally. No account, device ID, drawings, sentences, or analytics are sent (standard HTTPS network metadata such as IP address remains visible to the web server).
 
-2) Crash reports.
-
-3) Installation activity and number of installs.
+If you installed the upstream edition from a third-party app store such as Google Play, refer to that store's privacy policy for platform-level telemetry.

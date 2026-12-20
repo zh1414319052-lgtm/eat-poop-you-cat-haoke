@@ -13,8 +13,12 @@ import java.util.UUID
 interface EntryDao {
 
     @Transaction
+    @Query("SELECT sentence FROM entry WHERE sentence IS NOT NULL AND TRIM(sentence) != ''")
+    suspend fun getAllNonBlankSentencesAsync(): List<String>
+
+    @Transaction
     @Query("SELECT * FROM entry WHERE id=:id LIMIT 1")
-    fun get(id: UUID): Flow<Entry>
+    fun get(id: UUID): Flow<Entry?>
 
     @Transaction
     @Query("SELECT * FROM entry")
@@ -22,19 +26,19 @@ interface EntryDao {
 
     @Transaction
     @Query("SELECT * FROM entry WHERE id=:id LIMIT 1")
-    suspend fun getAsync(id: UUID): Entry
+    suspend fun getAsync(id: UUID): Entry?
 
     @Transaction
-    @Query("SELECT * FROM entry WHERE gameId=:id")
+    @Query("SELECT * FROM entry WHERE gameId=:id ORDER BY sequence ASC")
     fun getAllEntriesByGame(id: UUID): Flow<List<Entry>>
 
     @Transaction
-    @Query("SELECT * FROM entry WHERE gameId=:gameId")
+    @Query("SELECT * FROM entry WHERE gameId=:gameId ORDER BY sequence ASC")
     suspend fun getAllEntriesByGameAsync(gameId: UUID): List<Entry>
 
     @Transaction
     @Query("SELECT * FROM entry WHERE id=:id")
-    suspend fun getEntryAndPlayersAsync(id: UUID): Entry
+    suspend fun getEntryAndPlayersAsync(id: UUID): Entry?
 
     @Transaction
     @Insert(onConflict = OnConflictStrategy.IGNORE)

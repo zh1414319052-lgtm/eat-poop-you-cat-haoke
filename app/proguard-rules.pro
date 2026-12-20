@@ -1,21 +1,44 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.kts.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Keep @Serializable data models and custom serializers for R8/ProGuard
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.AnnotationsKt
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+-keepclassmembers class kotlinx.serialization.json.** {
+    *** Companion;
+}
+-keepclasseswithmembers class kotlinx.serialization.json.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+-keep,includedescriptorclasses class dev.develsinthedetails.eatpoopyoucat.data.**$$serializer { *; }
+-keepclassmembers class dev.develsinthedetails.eatpoopyoucat.data.** {
+    *** Companion;
+}
+-keepclasseswithmembers class dev.develsinthedetails.eatpoopyoucat.data.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep class dev.develsinthedetails.eatpoopyoucat.data.UUIDSerializer { *; }
+-keep class dev.develsinthedetails.eatpoopyoucat.data.DateSerializer { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+-keep,includedescriptorclasses class dev.develsinthedetails.eatpoopyoucat.lan.**$$serializer { *; }
+-keepclassmembers class dev.develsinthedetails.eatpoopyoucat.lan.** {
+    *** Companion;
+}
+-keepclasseswithmembers class dev.develsinthedetails.eatpoopyoucat.lan.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+-keep,includedescriptorclasses class dev.develsinthedetails.eatpoopyoucat.utilities.**$$serializer { *; }
+-keepclassmembers class dev.develsinthedetails.eatpoopyoucat.utilities.** {
+    *** Companion;
+}
+-keepclasseswithmembers class dev.develsinthedetails.eatpoopyoucat.utilities.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+-keep,includedescriptorclasses class dev.develsinthedetails.eatpoopyoucat.updates.**$$serializer { *; }
+-keepclassmembers class dev.develsinthedetails.eatpoopyoucat.updates.** {
+    *** Companion;
+}
+-keepclasseswithmembers class dev.develsinthedetails.eatpoopyoucat.updates.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}

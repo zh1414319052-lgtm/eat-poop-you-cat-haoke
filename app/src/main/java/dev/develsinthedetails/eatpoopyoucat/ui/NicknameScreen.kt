@@ -1,22 +1,32 @@
 package dev.develsinthedetails.eatpoopyoucat.ui
 
 import android.content.res.Configuration
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAddAlt
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +38,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import dev.develsinthedetails.eatpoopyoucat.R
@@ -50,116 +59,156 @@ fun NicknameScreen(
     val focusRequester = remember { FocusRequester() }
     val onContinueGame = navigateToNextTurn(navController = nav)
     val previousEntry = viewModel.previousEntry
+    val useNicknames = SharedPref.useNicknames()
 
-    if (viewModel.isLoading)
-        SpinnerScreen()
-    else {
-        if (!SharedPref.useNicknames() && previousEntry != null)
-            onContinueGame(previousEntry)
-        else
-                    NicknameScreen(
-                        nickname = viewModel.nickname,
-                        previousNicknames = viewModel.previousNicknames,
-                        onChange = { viewModel.updateNickname(it) },
-                        onSubmit = {
-                            if (viewModel.isValidNickname(context)) {
-                                SharedPref.write(SharedPref.NICKNAME, viewModel.nickname.trim())
-                                onContinueGame(viewModel.previousEntry!!)
-                            }
-                        },
-                        onEnd = {
-                            nav.navigate(Screen.Game.byId(viewModel.previousEntry!!.gameId.toString())) {
-                                popUpTo(Screen.Home.route)
-                            }
-                        },
-                        isError = viewModel.isError,
-                        focusRequester = focusRequester
-                    )
+    LaunchedEffect(viewModel.isLoading, previousEntry, useNicknames) {
+        if (!viewModel.isLoading) {
+            if (previousEntry == null) {
+                nav.navigate(Screen.Home.route) {
+                    popUpTo(Screen.Home.route) { inclusive = true }
                 }
- }
+            } else if (!useNicknames) {
+                onContinueGame(previousEntry)
+            }
+        }
+    }
 
+    if (viewModel.isLoading || !useNicknames || previousEntry == null) {
+        SpinnerScreen()
+    } else {
+        NicknameScreen(
+            nickname = viewModel.nickname,
+            previousNicknames = viewModel.previousNicknames,
+            onChange = { viewModel.updateNickname(it) },
+            onSelectPrevious = { viewModel.selectPreviousNickname(it) },
+            onSubmit = {
+                if (viewModel.isValidNickname(context)) {
+                    SharedPref.write(SharedPref.NICKNAME, viewModel.nickname.trim())
+                    onContinueGame(previousEntry)
+                }
+            },
+            onEnd = {
+                nav.navigate(Screen.Game.byId(previousEntry.gameId.toString())) {
+                    popUpTo(Screen.Home.route)
+                }
+            },
+            isError = viewModel.isError,
+            focusRequester = focusRequester
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NicknameScreen(
     nickname: String,
     previousNicknames: List<String>,
     onChange: (String) -> Unit,
+    onSelectPrevious: (String) -> Unit,
     onSubmit: () -> Unit,
     onEnd: () -> Unit,
     isError: Boolean,
     focusRequester: FocusRequester,
     modifier: Modifier = Modifier
 ) {
+    val scrollState = rememberScrollState()
+
     Scaffolds.InGame(
-        title = "New player; Who dis?",
+        title = stringResource(id = R.string.new_player_prompt),
         onEnd = onEnd
     ) { paddingValues ->
         Surface(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .verticalScroll(ScrollState(0)),
+                .imePadding(),
+            color = MaterialTheme.colorScheme.background
         ) {
             Column(
                 modifier = Modifier
-                    .padding(10.dp)
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                Text(
+                    text = stringResource(id = R.string.nickname_prompt),
+                    style = MaterialTheme.typography.headlineSmall
+                )
+
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 480.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(text = "What do they call you around here?", Modifier.padding(bottom = 24.dp), fontSize = 20.sp)
-                }
-                if (previousNicknames.isNotEmpty()) {
-                    Text("Previous nicknames:")
-                    Column(modifier = Modifier.padding(start = 10.dp, bottom = 10.dp)) {
-                        previousNicknames.forEach { message ->
-                            Text(message)
+                    if (previousNicknames.isNotEmpty()) {
+                        Text(
+                            text = stringResource(id = R.string.previous_nicknames),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            previousNicknames.forEach { prevName ->
+                                AssistChip(
+                                    onClick = { onSelectPrevious(prevName) },
+                                    label = { Text(text = prevName) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Person,
+                                            contentDescription = null
+                                        )
+                                    }
+                                )
+                            }
                         }
                     }
-                }
 
-                ErrorText(isError, "Fine, I'll pick one for you")
-                Column {
-                    Row {
-                        OutlinedTextField(
-                            value = nickname,
-                            onValueChange = onChange,
-                            keyboardOptions = KeyboardOptions.Default.copy(
-                                imeAction = ImeAction.Done
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onDone = { onSubmit() }),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(.6f)
-                                .focusRequester(focusRequester),
-                            enabled = true,
-                            readOnly = false,
-                            shape = RoundedCornerShape(8.dp),
+                    ErrorText(
+                        isError = isError,
+                        textToDisplay = stringResource(id = R.string.no_nickname_chosen_warning)
+                    )
 
-                            label = {
-                                Text(
-                                    "Enter your name or nickname",
-                                    modifier = modifier
-                                )
-                            },
-                        )
-                    }
-                    Row(modifier = Modifier) {
-                        AppButton(
-                            imageVector = Icons.Rounded.PersonAddAlt,
-                            modifier = modifier.fillMaxWidth(),
-                            text = R.string.that_s_me,
-                            iconDescription = R.string.that_s_me,
-                            onClick = onSubmit,
-                        )
-                    }
+                    OutlinedTextField(
+                        value = nickname,
+                        onValueChange = onChange,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions.Default.copy(
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = { onSubmit() }
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester),
+                        shape = RoundedCornerShape(12.dp),
+                        label = {
+                            Text(
+                                text = stringResource(id = R.string.enter_nickname_prompt),
+                                modifier = modifier
+                            )
+                        },
+                    )
+
+                    AppButton(
+                        imageVector = Icons.Rounded.PersonAddAlt,
+                        modifier = modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        text = R.string.that_s_me,
+                        iconDescription = R.string.that_s_me,
+                        onClick = onSubmit,
+                    )
                 }
             }
         }
     }
 }
-
 
 @Preview
 @Preview(uiMode = Configuration.UI_MODE_NIGHT_YES)
@@ -170,12 +219,14 @@ fun NicnamePreview() {
     AppTheme {
         Surface {
             NicknameScreen(
-                stringResource(id = R.string.oof),
-                listOfNicknames,
-                {},
-                {},{},
-                false,
-                focusRequester
+                nickname = stringResource(id = R.string.oof),
+                previousNicknames = listOfNicknames,
+                onChange = {},
+                onSelectPrevious = {},
+                onSubmit = {},
+                onEnd = {},
+                isError = false,
+                focusRequester = focusRequester
             )
         }
     }
@@ -190,12 +241,14 @@ fun NicnamePreviewEmpty() {
     AppTheme {
         Surface {
             NicknameScreen(
-                stringResource(id = R.string.oof),
-                listOfNicknames,
-                {},
-                {},{},
-                true,
-                focusRequester
+                nickname = stringResource(id = R.string.oof),
+                previousNicknames = listOfNicknames,
+                onChange = {},
+                onSelectPrevious = {},
+                onSubmit = {},
+                onEnd = {},
+                isError = true,
+                focusRequester = focusRequester
             )
         }
     }
@@ -206,16 +259,17 @@ fun NicnamePreviewEmpty() {
 @Composable
 fun NicnamePreviewEmptyNobody() {
     val focusRequester = remember { FocusRequester() }
-    val listOfNicknames = listOf<String>()
     AppTheme {
         Surface {
             NicknameScreen(
-                "",
-                listOfNicknames,
-                {},
-                {},{},
-                false,
-                focusRequester
+                nickname = "",
+                previousNicknames = emptyList(),
+                onChange = {},
+                onSelectPrevious = {},
+                onSubmit = {},
+                onEnd = {},
+                isError = false,
+                focusRequester = focusRequester
             )
         }
     }

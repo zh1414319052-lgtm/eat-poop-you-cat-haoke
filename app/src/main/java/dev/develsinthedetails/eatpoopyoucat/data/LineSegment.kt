@@ -7,14 +7,15 @@ import kotlinx.serialization.Serializable
 data class LineSegment(val start: Coordinates, val end: Coordinates) {
 
     fun toPath(path: Path) {
-        return if (start.x == end.x && start.y == start.y)
+        if (start.x == end.x && start.y == end.y) {
             path.lineTo(start.x, start.y)
-        else
-            path.quadraticBezierTo(
+        } else {
+            path.quadraticTo(
                 start.x,
                 start.y,
-                (end.x + start.x) / 2,
-                (end.y + start.y) / 2
+                (end.x + start.x) / 2f,
+                (end.y + start.y) / 2f
             )
+        }
     }
 }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Cleartext HTTP permitted strictly for local-network LAN party mode (validated to RFC1918/link-local/loopback in LanClient). -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

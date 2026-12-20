@@ -17,40 +17,57 @@ class ImportGamesViewModel @Inject constructor(
 
     private val _isFinished: MutableStateFlow<Boolean> = MutableStateFlow(false)
     val isFinished = _isFinished.asLiveData()
-    private var _numberOfGamesAdded: MutableStateFlow<Int> = MutableStateFlow(0)
+    private val _numberOfGamesAdded: MutableStateFlow<Int> = MutableStateFlow(0)
     val numberOfGamesAdded = _numberOfGamesAdded.asLiveData()
 
-    private var _numberOfEntriesAdded: MutableStateFlow<Int> = MutableStateFlow(0)
+    private val _numberOfEntriesAdded: MutableStateFlow<Int> = MutableStateFlow(0)
     val numberOfEntriesAdded = _numberOfEntriesAdded.asLiveData()
 
     private suspend fun addGame(gameWithEntries: GameWithEntries) {
         repository.createGame(gameWithEntries.game)
         addEntries(gameWithEntries.entries)
-        _numberOfGamesAdded.emit(++_numberOfGamesAdded.value)
+        _numberOfGamesAdded.emit(_numberOfGamesAdded.value + 1)
     }
 
     private suspend fun addEntries(entries: List<Entry>) {
+        val localPlayerId = SharedPref.playerId()
         entries.forEach {
-            val newEntry = it.copy(playerId = SharedPref.playerId())
+            val newEntry = it.copy(playerId = localPlayerId)
             repository.createEntry(newEntry)
-            _numberOfEntriesAdded.emit(++_numberOfEntriesAdded.value)
+            _numberOfEntriesAdded.emit(_numberOfEntriesAdded.value + 1)
         }
     }
 
-    suspend fun addGames(gamesToImport: List<GameWithEntries>, closeStream: () -> Unit) {
-        val existingGameIds = repository.getAllGames().map { g -> g.id }
-        gamesToImport.forEach {
-            if (!existingGameIds.any { g -> g == it.game.id })
-                addGame(it)
-            else {
-                val existingEntries = repository.getEntriesAsync(it.game.id.toString())
-                val missingEntries =
-                    it.entries.filter { e -> !existingEntries.any { ee -> ee.id == e.id } }
-                if (missingEntries.any())
-                    addEntries(missingEntries)
+    suspend fun addGames(
+        gamesToImport: List<GameWithEntries>,
+        defaultPlayerName: String = "Player",
+        closeStream: () -> Unit
+    ) {
+        try {
+            // Ensure local player row exists before inserting entries (prevents FK crash on cold-start import)
+            repository.ensurePlayerExists(SharedPref.playerId(), defaultPlayerName)
+            val existingGameIds = repository.getAllGames().map { g -> g.id }.toSet()
+            gamesToImport.forEach { gameWithEntries ->
+                if (!existingGameIds.contains(gameWithEntries.game.id)) {
+                    addGame(gameWithEntries)
+                } else {
+                    val existingEntryIds = repository.getEntriesAsync(gameWithEntries.game.id.toString())
+                        .map { it.id }
+                        .toSet()
+                    val missingEntries = gameWithEntries.entries.filterNot { existingEntryIds.contains(it.id) }
+                    if (missingEntries.isNotEmpty()) {
+                        addEntries(missingEntries)
+                    }
+                }
             }
+        } finally {
+            closeStream()
+            _isFinished.emit(true)
         }
-        closeStream()
-        _isFinished.emit(true)
+    }
+
+    // Overload preserving exact upstream signature for existing instrumented tests
+    suspend fun addGames(gamesToImport: List<GameWithEntries>, closeStream: () -> Unit) {
+        addGames(gamesToImport, "Player", closeStream)
     }
 }

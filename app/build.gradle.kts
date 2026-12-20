@@ -1,27 +1,37 @@
-import java.io.ByteArrayOutputStream
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.dagger.hilt.android")
     kotlin("plugin.serialization")
     id("kotlin-kapt") apply true
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "dev.develsinthedetails.eatpoopyoucat"
-    compileSdk = 34
+    compileSdk = 35
     defaultConfig {
         resValue("string", "git_hash", getGitHash())
-        applicationId = "dev.develsinthedetails.eatpoopyoucat"
+        applicationId = "dev.develsinthedetails.eatpoopyoucat.haoke"
         minSdk = 21
-        targetSdk = 34
-        versionCode = 23
-        versionName = "1.4.6"
+        targetSdk = 35
+        versionCode = 26
+        versionName = "1.4.7-haoke.2"
         testInstrumentationRunner = "dev.develsinthedetails.eatpoopyoucat.utilities.MainTestRunner"
         vectorDrawables {
             useSupportLibrary = true
         }
+        resourceConfigurations += listOf(
+            "en",
+            "zh",
+            "zh-rCN",
+            "zh-rTW",
+            "zh-rHK",
+            "zh-rMO",
+            "zh-rSG",
+            "b+zh+Hans",
+            "b+zh+Hant"
+        )
     }
 
     signingConfigs {
@@ -41,14 +51,25 @@ android {
         getByName("debug") {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            buildConfigField("String", "HAOKE_UPDATE_CHANNEL", "\"debug\"")
         }
         getByName("release") {
             isMinifyEnabled = true
+            isShrinkResources = true
+            buildConfigField("String", "HAOKE_UPDATE_CHANNEL", "\"stable\"")
             signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        create("qa") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".qa"
+            versionNameSuffix = "-qa"
+            buildConfigField("String", "HAOKE_UPDATE_CHANNEL", "\"qa\"")
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release", "debug")
         }
     }
     compileOptions {
@@ -58,9 +79,6 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.4.6"
-    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -69,16 +87,18 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
     applicationVariants.all {
         resValue("string", "applicationId", applicationId)
 
         outputs.forEach { output ->
             output as com.android.build.gradle.internal.api.ApkVariantOutputImpl
-            if(this.name == "release")
-                output.outputFileName = "app-release.apk"
-            else
-                output.outputFileName = "${applicationId}_${output.versionCode}.apk"
+            output.outputFileName = when (this.name) {
+                "release" -> "app-release.apk"
+                "qa" -> "EatPoopYouCat_${versionName}_QA.apk"
+                else -> "${applicationId}_${output.versionCode}.apk"
+            }
         }
     }
     lint {
@@ -87,92 +107,60 @@ android {
 }
 
 dependencies {
-    val compseBom = "2024.06.00"
-    implementation("androidx.test.ext:junit-ktx:1.2.1")
-    implementation(platform("androidx.compose:compose-bom:$compseBom"))
+    val composeBom = "2024.09.03"
+    implementation(platform("androidx.compose:compose-bom:$composeBom"))
     implementation("androidx.constraintlayout:constraintlayout-compose:1.0.1")
-    implementation("androidx.test:runner:1.6.1")
-    androidTestImplementation("androidx.arch.core:core-testing:2.2.0")
-    implementation("androidx.databinding:databinding-adapters:8.5.1")
 
     implementation("androidx.core:core-splashscreen:1.0.1")
-
     implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.navigation:navigation-compose:2.7.7")
+    implementation("androidx.navigation:navigation-compose:2.8.2")
 
-    val lifecycleVersion ="2.8.3"
+    val lifecycleVersion = "2.8.6"
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:$lifecycleVersion")
     implementation("androidx.lifecycle:lifecycle-livedata-ktx:$lifecycleVersion")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:$lifecycleVersion")
 
-    val composeVersion = "1.6.8"
-    implementation("androidx.compose.material:material-icons-extended:$composeVersion")
-    implementation("androidx.compose.ui:ui:$composeVersion")
-    implementation("androidx.compose.runtime:runtime-livedata:$composeVersion")
-    implementation("androidx.compose.ui:ui-graphics:$composeVersion")
-    implementation("androidx.compose.ui:ui-tooling-preview:$composeVersion")
-    implementation("androidx.compose.material:material:$composeVersion")
-    implementation("androidx.compose.ui:ui-test:$composeVersion")
-
-    implementation("androidx.compose.material3:material3:1.2.1")
-    implementation("androidx.activity:activity-compose:1.9.0")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.runtime:runtime-livedata")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.9.2")
 
     testImplementation("junit:junit:4.13.2")
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("org.mockito.kotlin:mockito-kotlin:5.1.0")
+
+    androidTestImplementation("androidx.arch.core:core-testing:2.2.0")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test.ext:junit-ktx:1.2.1")
     androidTestImplementation("org.mockito.kotlin:mockito-kotlin:5.1.0")
     androidTestImplementation("org.mockito:mockito-android:5.5.0")
-
-    androidTestImplementation(platform("androidx.compose:compose-bom:$compseBom"))
-
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4:$composeVersion")
-    debugImplementation("androidx.compose.ui:ui-tooling:$composeVersion")
-    debugImplementation("androidx.compose.ui:ui-test-manifest:$composeVersion")
+    androidTestImplementation(platform("androidx.compose:compose-bom:$composeBom"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-tooling")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 
     val roomVersion = "2.6.1"
     implementation("androidx.room:room-ktx:$roomVersion")
-    annotationProcessor("androidx.room:room-compiler:$roomVersion")
-
-    // optional - RxJava2 support for Room
-    implementation("androidx.room:room-rxjava2:$roomVersion")
-
-    // optional - RxJava3 support for Room
-    implementation("androidx.room:room-rxjava3:$roomVersion")
-
-    // optional - Guava support for Room, including Optional and ListenableFuture
-    implementation("androidx.room:room-guava:$roomVersion")
-
-    // optional - Test helpers
     testImplementation("androidx.room:room-testing:$roomVersion")
+    kapt("androidx.room:room-compiler:$roomVersion")
 
-    // optional - Paging 3 Integration
-    implementation("androidx.room:room-paging:$roomVersion")
-    val hiltVersion = "2.50"
+    val hiltVersion = "2.52"
     implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
     implementation("com.google.dagger:hilt-android:$hiltVersion")
     kapt("com.google.dagger:hilt-compiler:$hiltVersion")
 
-    // For Robolectric tests.
     testImplementation("com.google.dagger:hilt-android-testing:$hiltVersion")
-    // ...with Kotlin.
     kaptTest("com.google.dagger:hilt-android-compiler:$hiltVersion")
-    // ...with Java.
-    testAnnotationProcessor("com.google.dagger:hilt-android-compiler:$hiltVersion")
 
-
-    // For instrumented tests.
     androidTestImplementation("com.google.dagger:hilt-android-testing:$hiltVersion")
-    // ...with Kotlin.
     kaptAndroidTest("com.google.dagger:hilt-android-compiler:$hiltVersion")
-    // ...with Java.
-    androidTestAnnotationProcessor("com.google.dagger:hilt-android-compiler:$hiltVersion")
 
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.0")
-
-    //noinspection KaptUsageInsteadOfKsp not supported by Hilt yet https://dagger.dev/dev-guide/ksp.html
-    kapt("androidx.room:room-compiler:$roomVersion")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
 }
-// Allow references to generated code
+
 kapt {
     correctErrorTypes = true
     useBuildCache = false
@@ -181,14 +169,12 @@ kapt {
     }
 }
 
-/**
- * get the git hash
- */
 fun getGitHash(): String {
-    val stdout = ByteArrayOutputStream()
-    exec {
-        commandLine("git", "rev-parse", "--short", "HEAD")
-        standardOutput = stdout
+    return try {
+        providers.exec {
+            commandLine("git", "rev-parse", "--short", "HEAD")
+        }.standardOutput.asText.get().trim().ifBlank { "unknown" }
+    } catch (_: Exception) {
+        "unknown"
     }
-    return stdout.toString().trim()
 }

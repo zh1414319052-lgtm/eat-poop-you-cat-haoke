@@ -1,17 +1,17 @@
 package dev.develsinthedetails.eatpoopyoucat.ui
 
 import android.content.res.Configuration
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -20,32 +20,40 @@ import androidx.compose.ui.unit.dp
 import dev.develsinthedetails.eatpoopyoucat.R
 import dev.develsinthedetails.eatpoopyoucat.ui.helpers.Scaffolds
 import dev.develsinthedetails.eatpoopyoucat.ui.theme.AppTheme
+import dev.develsinthedetails.eatpoopyoucat.utilities.AppLocaleManager
 import dev.develsinthedetails.eatpoopyoucat.utilities.ReadMetadata
 
 @Composable
 fun PrivacyPolicyScreen(
     onBack: () -> Unit
 ) {
-    Scaffolds.Backable(title = stringResource(
-            id = R.string.privacy_policy
-        ), onBack = onBack) {
+    val context = LocalContext.current
+    val scrollState = rememberScrollState()
+    val localeTag = AppLocaleManager.metadataDirectoryName()
+    val policyText = remember(context, localeTag) {
+        ReadMetadata(context).getPrivacyPolicy()
+    }
+
+    Scaffolds.Backable(
+        title = stringResource(id = R.string.privacy_policy),
+        onBack = onBack
+    ) { innerPadding ->
         Surface(
             modifier = Modifier
-                .padding(it)
-                .fillMaxSize()
-                .verticalScroll(ScrollState(0)),
+                .padding(innerPadding)
+                .fillMaxSize(),
             color = MaterialTheme.colorScheme.background
         ) {
             Column(
                 modifier = Modifier
-                    .padding(8.dp)
-                    .background(MaterialTheme.colorScheme.background),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
             ) {
                 Text(
-                    modifier = Modifier
-                        .padding(8.dp),
-                    text = ReadMetadata(LocalContext.current).getPrivacyPolicy()
+                    modifier = Modifier.fillMaxWidth(),
+                    text = policyText,
+                    style = MaterialTheme.typography.bodyLarge
                 )
             }
         }
@@ -62,6 +70,6 @@ fun PrivacyPolicyScreen(
 @Composable
 fun PreviewPrivacyPolicyScreen() {
     AppTheme {
-        PrivacyPolicyScreen{}
+        PrivacyPolicyScreen {}
     }
 }

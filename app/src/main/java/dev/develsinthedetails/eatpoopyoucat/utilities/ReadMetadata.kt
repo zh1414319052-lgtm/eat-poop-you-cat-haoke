@@ -2,15 +2,18 @@ package dev.develsinthedetails.eatpoopyoucat.utilities
 
 import android.content.Context
 import android.util.Log
-import androidx.compose.ui.text.intl.Locale
 import java.io.InputStream
 
 class ReadMetadata(val context: Context) {
     fun getFullDescription(): String {
         val fileContents = getMetadataFile(context, "full_description.txt")
-        val lines = fileContents.split("\n")
-        val link=lines.last()
-        return fileContents.dropLast(link.count()).trim()
+        if (fileContents.isBlank()) return ""
+        val lines = fileContents.trimEnd().split("\n")
+        return if (lines.lastOrNull()?.contains("<a href=") == true) {
+            lines.dropLast(1).joinToString("\n").trim()
+        } else {
+            fileContents.trim()
+        }
     }
 
     fun getPrivacyPolicy(): String {
@@ -18,21 +21,27 @@ class ReadMetadata(val context: Context) {
     }
 
     private fun getMetadataFile(context: Context, filename: String): String {
-        val path = "metadata/android/${Locale.current.toLanguageTag()}/"
-        val file = if (context.resources.assets.list(path)?.contains(filename) == true) {
-            path + filename
-        } else { // en-US should always exist
-            "metadata/android/en-US/${filename}"
+        val dirName = AppLocaleManager.metadataDirectoryName()
+        val localizedDir = "metadata/android/$dirName"
+        val fallbackFile = "metadata/android/en-US/$filename"
+        val candidateFile = if (
+            try {
+                context.assets.list(localizedDir)?.contains(filename) == true
+            } catch (_: Exception) {
+                false
+            }
+        ) {
+            "$localizedDir/$filename"
+        } else {
+            fallbackFile
         }
-        try {
-            val inputStream: InputStream = context.assets.open(file)
-            val fileContents = inputStream.bufferedReader().use { it.readText() }
-            Log.d(TAG, fileContents)
-            return fileContents
+        return try {
+            val inputStream: InputStream = context.assets.open(candidateFile)
+            inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         } catch (e: Exception) {
-            Log.d(TAG, e.toString())
+            Log.w(TAG, "Failed to read metadata asset $candidateFile", e)
+            ""
         }
-        return ""
     }
 
     companion object {

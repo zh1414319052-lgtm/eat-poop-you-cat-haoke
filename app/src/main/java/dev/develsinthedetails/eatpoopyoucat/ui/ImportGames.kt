@@ -7,10 +7,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.unit.dp
+import dev.develsinthedetails.eatpoopyoucat.ui.theme.swiss
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,11 +36,14 @@ import dev.develsinthedetails.eatpoopyoucat.utilities.Gzip
 import dev.develsinthedetails.eatpoopyoucat.utilities.ROUTE_TO
 import dev.develsinthedetails.eatpoopyoucat.utilities.Screen
 import dev.develsinthedetails.eatpoopyoucat.viewmodels.ImportGamesViewModel
-import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
+
+private val importJson = Json { ignoreUnknownKeys = true }
 
 @Composable
 fun ImportGames(
@@ -46,61 +52,101 @@ fun ImportGames(
     finish: () -> Unit
 ) {
     val context = LocalContext.current
-    if (fileUri == null) {
-        val intent = Intent(context, MainActivity::class.java)
-        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
-        finish()
-        return
-    }
-    val inputStream = context.contentResolver.openInputStream(fileUri)
-    val cba = readAllBytesWorkAround(inputStream) ?: return
-    val gamesString = Gzip.decompressToString(cba)
-    val games = Json.decodeFromString<List<GameWithEntries>>(gamesString)
+    val defaultNickname = stringResource(id = R.string.default_nickname)
     val addedGames = viewModel.numberOfGamesAdded.observeAsState(initial = 0)
     val addedEntries = viewModel.numberOfEntriesAdded.observeAsState(initial = 0)
     val finished = viewModel.isFinished.observeAsState(initial = false)
-    var showAlert by remember { mutableStateOf(false) }
+    var showSuccessAlert by remember { mutableStateOf(false) }
+    var importFailed by remember { mutableStateOf(false) }
 
     val onDismissRequest = {
         finish()
-        val intent = Intent(context, MainActivity::class.java)
-        intent.putExtra(ROUTE_TO, Screen.Games.route)
+        val intent = Intent(context, MainActivity::class.java).apply {
+            putExtra(ROUTE_TO, Screen.Games.route)
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         context.startActivity(intent)
     }
 
-    if (!finished.value)
+    LaunchedEffect(key1 = fileUri) {
+        if (fileUri == null) {
+            val intent = Intent(context, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            finish()
+            return@LaunchedEffect
+        }
+
+        val parsedGames: List<GameWithEntries>? = withContext(Dispatchers.IO) {
+            try {
+                context.contentResolver.openInputStream(fileUri)?.use { stream ->
+                    val rawBytes = readAllBytesCompat(stream)
+                    val gamesString = Gzip.decompressToString(rawBytes)
+                    importJson.decodeFromString<List<GameWithEntries>>(gamesString)
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        if (parsedGames == null) {
+            importFailed = true
+        } else {
+            try {
+                withContext(Dispatchers.IO) {
+                    viewModel.addGames(
+                        gamesToImport = parsedGames,
+                        defaultPlayerName = defaultNickname,
+                        closeStream = {}
+                    )
+                }
+                showSuccessAlert = true
+            } catch (_: Exception) {
+                importFailed = true
+            }
+        }
+    }
+
+    if (!finished.value && !importFailed) {
         SpinnerScreen()
-    else
+    } else {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.primaryContainer)
+                .background(MaterialTheme.colorScheme.background)
         )
-
-    LaunchedEffect(key1 = fileUri) {
-        async {
-            viewModel.addGames(games) {
-                inputStream?.close()
-            }
-        }.await()
-        showAlert = true
     }
 
-    if (showAlert && finished.value)
+    if (importFailed) {
+        val palette = MaterialTheme.swiss
+        AlertDialog(
+            onDismissRequest = onDismissRequest,
+            containerColor = palette.surfaceCard,
+            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text(text = stringResource(R.string.import_failed_title)) },
+            text = { Text(text = stringResource(R.string.import_failed_message), color = palette.textSecondary) },
+            confirmButton = {
+                TextButton(onClick = onDismissRequest) {
+                    Text(stringResource(R.string.ack))
+                }
+            }
+        )
+    } else if (showSuccessAlert && finished.value) {
         ImportedAlert(addedGames.value, addedEntries.value, onDismissRequest)
+    }
 }
 
 @Preview
 @Composable
 fun ImportedAlertPreview() {
-    val addedGames = 1
-    val addedEntries = 69
     AppTheme {
-    ImportedAlert(
-        games = addedGames,
-        entries = addedEntries,
-        onDismissRequest = {})
+        ImportedAlert(
+            games = 1,
+            entries = 6,
+            onDismissRequest = {}
+        )
     }
 }
 
@@ -112,55 +158,38 @@ private fun ImportedAlert(
 ) {
     val gamesText = pluralStringResource(R.plurals.imported_games, count = games, games)
     val entriesText = pluralStringResource(R.plurals.imported_entries, count = entries, entries)
+    val palette = MaterialTheme.swiss
     AlertDialog(
+        containerColor = palette.surfaceCard,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(20.dp),
         title = { Text(text = stringResource(R.string.imported)) },
         text = {
-            Column{
+            Column {
                 Text(text = gamesText)
                 Text(text = entriesText)
             }
         },
-        onDismissRequest = { onDismissRequest() },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(
-                onClick = {
-                    onDismissRequest()
-                }
-            ) {
+        onDismissRequest = onDismissRequest,
+        confirmButton = {
+            TextButton(onClick = onDismissRequest) {
                 Text(stringResource(R.string.ack))
             }
-        })
+        }
+    )
 }
 
-
 @Throws(IOException::class)
-private fun readAllBytesWorkAround(inputStream: InputStream?): ByteArray? {
-    if (inputStream == null)
-        return null
+private fun readAllBytesCompat(inputStream: InputStream): ByteArray {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         return inputStream.readAllBytes()
     }
-
-    val bufLen = 4 * 0x400 // 4KB
-    val buf = ByteArray(bufLen)
+    val buf = ByteArray(8192)
     var readLen: Int
-    var exception: IOException? = null
-    try {
-        ByteArrayOutputStream().use { outputStream ->
-            while (inputStream.read(buf, 0, bufLen)
-                    .also { readLen = it } != -1
-            ) outputStream.write(buf, 0, readLen)
-            return outputStream.toByteArray()
+    ByteArrayOutputStream().use { outputStream ->
+        while (inputStream.read(buf).also { readLen = it } != -1) {
+            outputStream.write(buf, 0, readLen)
         }
-    } catch (e: IOException) {
-        exception = e
-        throw e
-    } finally {
-        if (exception == null) inputStream.close() else try {
-            inputStream.close()
-        } catch (e: IOException) {
-            exception.addSuppressed(e)
-        }
+        return outputStream.toByteArray()
     }
 }

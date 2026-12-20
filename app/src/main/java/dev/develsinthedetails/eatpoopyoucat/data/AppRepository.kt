@@ -15,10 +15,17 @@ class AppRepository @Inject constructor(
     suspend fun createPlayer(player: Player) {
         playerDao.insert(player.copy(createdAt = Date(System.currentTimeMillis())))
     }
+
+    suspend fun ensurePlayerExists(id: UUID, defaultName: String) {
+        if (playerDao.getAsync(id) == null) {
+            createPlayer(Player(id = id, name = defaultName))
+        }
+    }
+
     suspend fun updatePlayer(player: Player) = playerDao.update(player)
     fun getPlayer(id: UUID): Flow<Player?> = playerDao.get(id)
     suspend fun createGame(game: Game) {
-        gameDao.insert(game.copy(createdAt = Date(System.currentTimeMillis())))
+        gameDao.insert(game.copy(createdAt = game.createdAt ?: Date(System.currentTimeMillis())))
     }
     suspend fun deleteGame(id: String) = gameDao.delete(UUID.fromString(id))
     suspend fun deleteGame(id: UUID) = gameDao.delete(id)
@@ -30,11 +37,12 @@ class AppRepository @Inject constructor(
     suspend fun getGameWithEntriesAsync(id: UUID) = gameDao.getWithEntriesAsync(id)
 
     suspend fun createEntry(entry: Entry) {
-        entryDao.insert(entry.copy(createdAt = Date(System.currentTimeMillis())))
+        entryDao.insert(entry.copy(createdAt = entry.createdAt ?: Date(System.currentTimeMillis())))
     }
 
     fun getEntry(id: String) = entryDao.get(UUID.fromString(id))
     suspend fun getEntryAsync(id: String) = entryDao.getAsync(UUID.fromString(id))
     suspend fun updateEntry(entry: Entry) = entryDao.update(entry)
     suspend fun getEntriesAsync(gameId: String) = entryDao.getAllEntriesByGameAsync(UUID.fromString(gameId))
+    suspend fun getAllNonBlankSentencesAsync(): List<String> = entryDao.getAllNonBlankSentencesAsync()
 }

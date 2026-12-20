@@ -1,8 +1,8 @@
 package dev.develsinthedetails.eatpoopyoucat.viewmodels
 
 import android.app.Application
-import android.util.Log
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -14,6 +14,7 @@ import dev.develsinthedetails.eatpoopyoucat.data.AppRepository
 import dev.develsinthedetails.eatpoopyoucat.data.Entry
 import dev.develsinthedetails.eatpoopyoucat.data.Game
 import dev.develsinthedetails.eatpoopyoucat.data.Player
+import dev.develsinthedetails.eatpoopyoucat.utilities.PartyExtrasStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -26,59 +27,74 @@ class GreetingViewModel @Inject constructor(
 ) : ViewModel() {
 
     var useNicknames: Boolean by mutableStateOf(false)
+        private set
+    var passPrivacyShield: Boolean by mutableStateOf(true)
+        private set
+    var turnLimit: Int by mutableIntStateOf(0)
+        private set
+    var turnTimeoutSeconds: Int by mutableIntStateOf(0)
+        private set
+    var presetRoster: List<String> by mutableStateOf(emptyList())
+        private set
     var isLoading by mutableStateOf(false)
+        private set
 
     private var userName by mutableStateOf("")
     private val playerId: UUID = SharedPref.playerId()
 
-
     init {
-        viewModelScope.launch {
-            val player = repository.getPlayer(playerId)
-            userName = player.first()?.name ?: application.getString(R.string.default_nickname)
-            updatePlayer(userName)
-            useNicknames = SharedPref.useNicknames()
-        }
-    }
-
-    private fun updatePlayer(nickname: String) {
-        val newPlayer = Player(playerId, nickname)
+        useNicknames = SharedPref.useNicknames()
+        passPrivacyShield = SharedPref.passPrivacyShieldEnabled()
+        turnLimit = SharedPref.turnLimit()
+        turnTimeoutSeconds = SharedPref.turnTimeoutSeconds()
+        presetRoster = SharedPref.presetRoster()
         viewModelScope.launch {
             val player = repository.getPlayer(playerId).first()
-
+            userName = player?.name ?: application.getString(R.string.default_nickname)
             if (player == null) {
-                repository.createPlayer(newPlayer)
-            } else {
-                repository.updatePlayer(newPlayer)
+                repository.createPlayer(Player(playerId, userName))
             }
         }
     }
 
-    fun saveNewGame(entryId: UUID, onNavigateToSentence: () -> Unit) {
+    fun saveNewGame(entryId: UUID, onNavigateToStart: (Boolean) -> Unit) {
+        if (isLoading) return
         isLoading = true
         val gameId = UUID.randomUUID()
-        Log.i("test", "${entryId.version()}")
+        val effectiveTurns = turnLimit.takeIf { it > 0 }
+        val effectiveTimeout = turnTimeoutSeconds.takeIf { it > 0 }
+        val rosterSnapshot = presetRoster.toList()
         viewModelScope.launch {
-            repository.createGame(
-                Game(
-                    id = gameId,
-                    timeout = null,
-                    turns = null
+            try {
+                repository.ensurePlayerExists(
+                    playerId,
+                    userName.ifBlank { application.getString(R.string.default_nickname) }
                 )
-            )
-            repository.createEntry(
-                Entry(
-                    id = entryId,
-                    playerId = playerId,
-                    sequence = 0,
-                    gameId = gameId,
-                    timePassed = 0,
-                    sentence = null,
-                    drawing = null
+                repository.createGame(
+                    Game(
+                        id = gameId,
+                        timeout = effectiveTimeout,
+                        turns = effectiveTurns
+                    )
                 )
-            )
-            onNavigateToSentence.invoke()
-            isLoading = false
+                if (rosterSnapshot.isNotEmpty()) {
+                    PartyExtrasStore.setGameRoster(gameId.toString(), rosterSnapshot)
+                }
+                repository.createEntry(
+                    Entry(
+                        id = entryId,
+                        playerId = playerId,
+                        sequence = 0,
+                        gameId = gameId,
+                        timePassed = 0,
+                        sentence = null,
+                        drawing = null
+                    )
+                )
+                onNavigateToStart.invoke(rosterSnapshot.isNotEmpty())
+            } finally {
+                isLoading = false
+            }
         }
     }
 
@@ -87,4 +103,38 @@ class GreetingViewModel @Inject constructor(
         SharedPref.write(SharedPref.USE_NICKNAMES, useNicknames.toString())
     }
 
+    fun updatePassPrivacyShield() {
+        passPrivacyShield = !passPrivacyShield
+        SharedPref.setPassPrivacyShieldEnabled(passPrivacyShield)
+    }
+
+    fun selectTurnLimit(limit: Int) {
+        turnLimit = limit.coerceAtLeast(0)
+        SharedPref.setTurnLimit(turnLimit)
+    }
+
+    fun selectTurnTimeout(seconds: Int) {
+        turnTimeoutSeconds = seconds.coerceAtLeast(0)
+        SharedPref.setTurnTimeoutSeconds(turnTimeoutSeconds)
+    }
+
+    fun addRosterPlayer(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || presetRoster.size >= 16) return
+        val updated = presetRoster + trimmed
+        presetRoster = updated
+        SharedPref.setPresetRoster(updated)
+    }
+
+    fun removeRosterPlayer(index: Int) {
+        if (index !in presetRoster.indices) return
+        val updated = presetRoster.toMutableList().apply { removeAt(index) }
+        presetRoster = updated
+        SharedPref.setPresetRoster(updated)
+    }
+
+    fun clearRoster() {
+        presetRoster = emptyList()
+        SharedPref.setPresetRoster(emptyList())
+    }
 }

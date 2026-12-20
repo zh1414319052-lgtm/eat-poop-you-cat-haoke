@@ -22,6 +22,7 @@ class NicknameViewModel @Inject constructor(
 ) : ViewModel() {
     private val previousEntryId: String = checkNotNull(state.get<String>(ID))
     var previousNicknames: List<String> by mutableStateOf(listOf())
+        private set
     var previousEntry: Entry? by mutableStateOf(null)
         private set
 
@@ -37,12 +38,20 @@ class NicknameViewModel @Inject constructor(
     init {
         isLoading = true
         viewModelScope.launch {
-            previousEntry = repository.getEntryAsync(previousEntryId)
-            previousNicknames = repository.getGameWithEntriesAsync(previousEntry!!.gameId)
-                .entries
-                .filter { !it.localPlayerName.isNullOrBlank() }
-                .map { it.localPlayerName!! }
-            isLoading = false
+            try {
+                val entry = repository.getEntryAsync(previousEntryId)
+                previousEntry = entry
+                if (entry != null) {
+                    val game = repository.getGameWithEntriesAsync(entry.gameId)
+                    previousNicknames = game?.entries
+                        ?.sortedBy { it.sequence }
+                        ?.mapNotNull { it.localPlayerName?.trim()?.takeIf { name -> name.isNotEmpty() } }
+                        ?.distinct()
+                        ?: emptyList()
+                }
+            } finally {
+                isLoading = false
+            }
         }
     }
 
@@ -51,18 +60,31 @@ class NicknameViewModel @Inject constructor(
         isError = false
     }
 
-    fun isValidNickname(context: Context): Boolean {
-        val poolOfNickName = context.resources.getStringArray(R.array.nicknames)
-            .filterNot {
-                previousNicknames.contains(it)
-            }.toMutableList()
-        val madeUpNickName = if(poolOfNickName.isNotEmpty()) poolOfNickName.random() else context.getString(R.string.oof)
+    fun selectPreviousNickname(name: String) {
+        nickname = name
+        isError = false
+    }
 
-        isError = (nickname.isBlank() || previousNicknames.contains(nickname))
-            .also {
-                if (it)
-                    nickname = madeUpNickName
-            }
-        return !isError
+    /**
+     * Allows reusing previous player nicknames across multiple turns in small groups (Issue #53).
+     * If the field is left blank, suggests a fun unused localized nickname for the player to accept or edit.
+     */
+    fun isValidNickname(context: Context): Boolean {
+        val trimmed = nickname.trim()
+        if (trimmed.isNotBlank()) {
+            nickname = trimmed
+            isError = false
+            return true
+        }
+        val poolOfNickName = context.resources.getStringArray(R.array.nicknames)
+            .filterNot { candidate -> previousNicknames.any { it.equals(candidate, ignoreCase = true) } }
+        val madeUpNickName = if (poolOfNickName.isNotEmpty()) {
+            poolOfNickName.random()
+        } else {
+            context.getString(R.string.oof)
+        }
+        nickname = madeUpNickName
+        isError = true
+        return false
     }
 }

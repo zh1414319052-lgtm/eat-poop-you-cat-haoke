@@ -12,28 +12,28 @@ import java.util.UUID
 interface GameDao {
 
     @Transaction
-    @Query("SELECT * FROM game")
+    @Query("SELECT * FROM game ORDER BY createdAt DESC")
     fun getAll(): Flow<List<Game>>
 
     @Transaction
-    @Query("SELECT * FROM game")
+    @Query("SELECT * FROM game ORDER BY createdAt DESC")
     fun getAllWithEntries(): Flow<List<GameWithEntries>>
 
     @Transaction
-    @Query("SELECT * FROM game")
+    @Query("SELECT * FROM game ORDER BY createdAt DESC")
     suspend fun getAllWithEntriesAsync(): List<GameWithEntries>
 
     @Transaction
-    @Query("SELECT * FROM game")
+    @Query("SELECT * FROM game ORDER BY createdAt DESC")
     suspend fun getAllAsync(): List<Game>
 
     @Transaction
     @Query("SELECT * FROM game where id=:id")
-    fun getWithEntries(id: UUID): Flow<GameWithEntries>
+    fun getWithEntries(id: UUID): Flow<GameWithEntries?>
 
     @Transaction
     @Query("SELECT * FROM game where id=:id")
-    suspend fun getWithEntriesAsync(id: UUID): GameWithEntries
+    suspend fun getWithEntriesAsync(id: UUID): GameWithEntries?
 
     @Transaction
     @Insert(onConflict = OnConflictStrategy.IGNORE)
