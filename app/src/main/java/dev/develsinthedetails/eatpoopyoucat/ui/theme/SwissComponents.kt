@@ -233,12 +233,12 @@ fun SwissPillChip(
             .background(bgColor)
             .border(1.dp, borderColor, RoundedCornerShape(16.dp))
             .clickable(role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            fontSize = 12.5.sp,
+            fontSize = 12.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = fgColor,
             maxLines = 1,

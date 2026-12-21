@@ -15,8 +15,8 @@ android {
         applicationId = "dev.develsinthedetails.eatpoopyoucat.haoke"
         minSdk = 21
         targetSdk = 35
-        versionCode = 26
-        versionName = "1.4.7-haoke.2"
+        versionCode = 27
+        versionName = "1.4.7-haoke.3"
         testInstrumentationRunner = "dev.develsinthedetails.eatpoopyoucat.utilities.MainTestRunner"
         vectorDrawables {
             useSupportLibrary = true

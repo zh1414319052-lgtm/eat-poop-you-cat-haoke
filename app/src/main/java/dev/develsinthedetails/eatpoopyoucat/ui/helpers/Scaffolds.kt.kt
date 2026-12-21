@@ -4,10 +4,13 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
@@ -130,7 +133,11 @@ object Scaffolds {
             },
             bottomBar = bottomBar,
             content = extraContent,
-            floatingActionButton = floatingActionButton,
+            floatingActionButton = {
+                Box(modifier = Modifier.imePadding()) {
+                    floatingActionButton()
+                }
+            },
         )
     }
 
@@ -275,14 +282,37 @@ object Scaffolds {
                     CenterAlignedTopAppBar(
                         colors = swissTopBarColors(),
                         title = {
-                            Text(
-                                text = title,
-                                textAlign = TextAlign.Center,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.titleMedium
-                            )
+                            val parts = title.split("\n", limit = 2)
+                            if (parts.size == 2 && parts[1].isNotBlank()) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = parts[0],
+                                        textAlign = TextAlign.Center,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = palette.textPrimary
+                                    )
+                                    Text(
+                                        text = parts[1],
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.textSecondary
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = title,
+                                    textAlign = TextAlign.Center,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
                         },
                         navigationIcon = {
                             IconButton(onClick = onBack) {

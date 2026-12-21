@@ -54,8 +54,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import dev.develsinthedetails.eatpoopyoucat.ui.theme.SwissPillChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -282,10 +282,11 @@ private fun LanSetupContent(viewModel: LanViewModel) {
                         } else {
                             stringResource(R.string.timer_seconds, seconds)
                         }
-                        FilterChip(
+                        SwissPillChip(
+                            label = label,
                             selected = viewModel.hostTimeoutSeconds == seconds,
                             onClick = { viewModel.updateHostTimeout(seconds) },
-                            label = { Text(label) }
+                            useVermilionWhenSelected = true
                         )
                     }
                 }
@@ -922,12 +923,11 @@ private fun LanFinishedContent(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     chains.forEachIndexed { idx, chain ->
-                        FilterChip(
+                        SwissPillChip(
+                            label = stringResource(R.string.lan_chain_label, idx + 1, chain.ownerName),
                             selected = selectedChainIdx == idx,
                             onClick = { selectedChainIdx = idx },
-                            label = {
-                                Text(stringResource(R.string.lan_chain_label, idx + 1, chain.ownerName))
-                            }
+                            useVermilionWhenSelected = false
                         )
                     }
                 }

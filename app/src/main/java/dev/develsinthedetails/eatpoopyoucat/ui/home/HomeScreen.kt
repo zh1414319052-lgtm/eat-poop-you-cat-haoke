@@ -388,7 +388,7 @@ fun HomeScreen(
                                     modifier = Modifier.padding(end = 8.dp)
                                 )
                                 FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     val options = buildList {
@@ -431,7 +431,7 @@ fun HomeScreen(
                                     modifier = Modifier.padding(end = 8.dp)
                                 )
                                 FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     listOf(0, 30, 60, 90).forEach { seconds ->
@@ -572,7 +572,7 @@ fun HomeScreen(
                         Text(
                             text = "·",
                             style = MaterialTheme.typography.labelMedium,
-                            color = palette.borderChip
+                            color = palette.textSecondary.copy(alpha = 0.7f)
                         )
                         Text(
                             text = stringResource(id = R.string.privacy_policy),
